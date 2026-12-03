@@ -27,7 +27,7 @@ if [ "$missing" = 1 ]; then
 fi
 
 echo "== flatpak-builder (log: build/flatpak/flatpak-builder-$arch.log)"
-flatpak-builder --user --disable-rofiles-fuse --disable-updates --force-clean \
+flatpak-builder --user --disable-rofiles-fuse --disable-updates --force-clean --ccache \
     --state-dir="/cache/$arch/state" --repo="/cache/$arch/repo" "/cache/$arch/build-dir" "$manifest" \
     >"/out/flatpak-builder-$arch.log" 2>&1 || { tail -40 "/out/flatpak-builder-$arch.log"; exit 1; }
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \

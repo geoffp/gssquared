@@ -49,6 +49,11 @@ modules:
       # Install the vendored SDL libraries into /app/lib (the AppImage gets
       # them from linuxdeploy instead).
       - -DGS2_BUNDLE_LIBS=ON
+      # Reuse objects from earlier builds (build.sh passes --ccache, which
+      # keeps the cache in a volume). flatpak-builder's own ccache wrappers
+      # cover gcc but not clang.
+      - -DCMAKE_C_COMPILER_LAUNCHER=ccache
+      - -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     post-install:
       # Flatpak refuses non-square icons, and assets/img/GSSquared.svg is 90x105.
       # The PNG icons (16 to 512 px) are square.
