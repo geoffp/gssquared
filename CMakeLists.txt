@@ -1491,6 +1491,24 @@ if((UNIX) AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT EMSCRIPTEN)
         # Match CPack names on the other platforms: gssquared-<version>-<system>.<ext>
         set(GS2_APPIMAGE_FILENAME "gssquared-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}.AppImage")
 
+        # Libraries the AppImage must take from the user's system, never bundle.
+        # They talk to system services or load system plugins, so a copy from the
+        # build host can clash with newer libraries on the user's distro: 1.1.2073
+        # bundled libdecor and libsystemd, and on Fedora 45 libdecor's plugin then
+        # failed to load (no title bar). SDL opens libdecor, Wayland, libudev,
+        # PipeWire and PulseAudio itself at runtime. Don't add these with
+        # --library either: linuxdeploy bundles explicitly named libraries even
+        # when they match an exclude. Its built-in list already covers glibc, GL,
+        # X11 and the like.
+        set(GS2_APPIMAGE_HOST_LIBS
+            libsystemd.so* libdbus-1.so* libglib-2.0.so* libgio-2.0.so*
+            libgobject-2.0.so* libgmodule-2.0.so* libmount.so* libselinux.so*
+            libdecor-0.so* libwayland-*.so* libudev.so* libpipewire-0.3.so* libpulse*.so*)
+        set(GS2_APPIMAGE_EXCLUDES)
+        foreach(_lib ${GS2_APPIMAGE_HOST_LIBS})
+            list(APPEND GS2_APPIMAGE_EXCLUDES --exclude-library ${_lib})
+        endforeach()
+
         # Create AppImage target
         add_custom_target(appimage
             # Clean and create AppDir
@@ -1521,11 +1539,15 @@ if((UNIX) AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT EMSCRIPTEN)
                     --executable ${APPIMAGE_APPDIR}/usr/bin/GSSquared
                     --desktop-file ${APPIMAGE_APPDIR}/usr/share/applications/GSSquared.desktop
                     --icon-file ${APPIMAGE_APPDIR}/usr/share/icons/hicolor/256x256/apps/GSSquared.png
+                    ${GS2_APPIMAGE_EXCLUDES}
                     --output appimage
             COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_BINARY_DIR}/GSSquared-x86_64.AppImage
             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
             DEPENDS ${APPIMAGE_DEPENDS}
             COMMENT "Creating AppImage ${GS2_APPIMAGE_FILENAME}"
+            # Pass the exclude patterns to linuxdeploy as written, not expanded
+            # by the shell.
+            VERBATIM
         )
 
         message(STATUS "AppImage target available: cmake --build build --target appimage")
