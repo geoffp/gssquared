@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Smoke-test a GSSquared AppImage on the distro this runs on.
+# Smoke-test a GSSquared AppImage or Flatpak bundle on the distro this runs on.
 #
 #   scripts/linux-smoke/smoke.sh PACKAGE LOG_DIR
 #
-# Meant for a throwaway container: run.sh calls it, one container per distro.
+# Meant for a throwaway container: run.sh calls it for AppImages, one container
+# per distro, and packaging/flatpak/build.sh --test for Flatpak bundles.
 #
 # Runs the emulator under a headless GNOME compositor (mutter), where libdecor
 # has to draw the title bar, and drives it over its debug socket. Passes only if
@@ -18,22 +19,33 @@ fi
 package=$(realpath "${1:?usage: $0 PACKAGE LOG_DIR}")
 log_dir=$(realpath -m "${2:?usage: $0 PACKAGE LOG_DIR}")
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+app_id=net.gssquared.GSSquared
 emu_log=$log_dir/emulator.log
 mkdir -p "$log_dir"
 . /etc/os-release
 echo "== $PRETTY_NAME"
 
+# Flatpak shares $XDG_RUNTIME_DIR/app/$app_id with its sandbox, where
+# XDG_RUNTIME_DIR is always /run/user/UID. Use that for both kinds of package.
 XDG_RUNTIME_DIR=/run/user/$(id -u)
 export XDG_RUNTIME_DIR WAYLAND_DISPLAY=gs2-smoke
 unset DISPLAY
-sock=$XDG_RUNTIME_DIR/debug.sock
-mkdir -p "$XDG_RUNTIME_DIR"
+sock=$XDG_RUNTIME_DIR/app/$app_id/debug.sock
+mkdir -p "$(dirname "$sock")"
 chmod 700 "$XDG_RUNTIME_DIR"
 rm -f "$sock"
 
-run_emulator() {
-    APPIMAGE_EXTRACT_AND_RUN=1 WAYLAND_DEBUG=client SDL_VIDEO_DRIVER=wayland "$package" "$@"
-}
+if [[ $package == *.flatpak ]]; then
+    flatpak --user install -y --noninteractive --reinstall "$package" >"$log_dir/install.log" 2>&1 \
+        || { tail -20 "$log_dir/install.log"; exit 1; }
+    run_emulator() {
+        flatpak run --env=WAYLAND_DEBUG=client --env=SDL_VIDEO_DRIVER=wayland "$app_id" "$@"
+    }
+else
+    run_emulator() {
+        APPIMAGE_EXTRACT_AND_RUN=1 WAYLAND_DEBUG=client SDL_VIDEO_DRIVER=wayland "$package" "$@"
+    }
+fi
 
 wait_for() { for _ in $(seq 100); do [ -e "$1" ] && return 0; sleep 0.1; done; return 1; }
 

@@ -56,6 +56,8 @@ After installing a missing package, delete `build/CMakeCache.txt` before reconfi
 
 Before shipping a Linux AppImage, run `scripts/linux-smoke/run.sh <AppImage>` (podman or docker). It tests the AppImage on several distros under headless GNOME, including the title bar; see README.md. A failure names the check and leaves logs in `build/linux-smoke/<distro>/`.
 
+`packaging/flatpak/build.sh` builds a Flatpak bundle in a container (`--test` smoke-tests it). Its app ID is provisional: do not publish or upload the bundle, and do not submit it to Flathub.
+
 ```
 cmake -DCMAKE_BUILD_TYPE=Release -S . -B build
 cmake --build build --parallel
