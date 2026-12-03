@@ -73,6 +73,10 @@ Release packages:
    scripts/release/gs2-release upload --tag vX.Y.Z --create   # if the GitHub release does not exist
    ```
 
+## Flatpak (opt-in, not published)
+
+`--platform flatpak` builds and smoke-tests an x86_64 Flatpak bundle on the `[linux]` host (`packaging/flatpak/build.sh`; needs podman or docker there). It is not part of `all`. `collect` puts it in `.release/unpublished/`, and `upload` refuses `.flatpak` files: the app ID is provisional until the project owner chooses it. Do not work around this.
+
 ## Do not
 
 - Cross-compile or package Windows/Linux on the Mac
