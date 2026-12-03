@@ -54,6 +54,8 @@ Install the build packages listed under **Linux** in `README.md` (Ubuntu/Debian 
 
 After installing a missing package, delete `build/CMakeCache.txt` before reconfiguring; SDL caches some of these checks. `scripts/release/gs2-release` checks the same packages on the Linux host in `ping` and before the AppImage build; keep its `LINUX_DEPS_CHECK` in step with the CMake check.
 
+Before shipping a Linux AppImage, run `scripts/linux-smoke/run.sh <AppImage>` (podman or docker). It tests the AppImage on several distros under headless GNOME, including the title bar; see README.md. A failure names the check and leaves logs in `build/linux-smoke/<distro>/`.
+
 ```
 cmake -DCMAKE_BUILD_TYPE=Release -S . -B build
 cmake --build build --parallel
