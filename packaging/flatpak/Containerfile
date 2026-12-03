@@ -1,0 +1,8 @@
+# flatpak-builder, plus what scripts/linux-smoke/smoke.sh needs to test the
+# result under headless mutter. Built by packaging/flatpak/build.sh with the
+# repo root as context. Runtimes and SDKs live in a volume, not in the image.
+FROM registry.fedoraproject.org/fedora:latest
+COPY scripts/linux-smoke/install-deps.sh /usr/local/bin/gs2-install-deps
+RUN bash /usr/local/bin/gs2-install-deps \
+ && dnf -y install flatpak flatpak-builder \
+ && dnf clean all

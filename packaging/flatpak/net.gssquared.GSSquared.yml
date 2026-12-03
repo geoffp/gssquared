@@ -1,0 +1,74 @@
+# Flatpak build of GSSquared. Build it with packaging/flatpak/build.sh, which
+# runs flatpak-builder in a container (Linux or macOS host, podman or docker).
+#
+# Everything except the GSSquared module itself comes from the freedesktop
+# runtime: Wayland, libdecor, PipeWire/PulseAudio, libudev, curl, Mesa. So the
+# same bundle behaves the same on every distro, whatever its own libraries.
+#
+# PROVISIONAL APP ID. The ID is permanent once published (users' settings and
+# Flathub listing are keyed to it), and Flathub checks that the publisher
+# controls the domain it names. The project owner must choose it before this
+# is submitted to Flathub or distributed. Renaming it means renaming this file and
+# app_id in scripts/linux-smoke/smoke.sh.
+id: net.gssquared.GSSquared
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+# Upstream builds with Clang (14 and 18). The SDK's own compiler is GCC, and the
+# CMakeLists picks clang when it's on PATH.
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm20
+build-options:
+  append-path: /usr/lib/sdk/llvm20/bin
+  prepend-ld-library-path: /usr/lib/sdk/llvm20/lib
+command: GSSquared
+rename-desktop-file: GSSquared.desktop
+rename-icon: GSSquared
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Gamepads and joysticks.
+  - --device=input
+  - --socket=pulseaudio
+  # Update check and downloading software packs.
+  - --share=network
+  # Disk images, and folders shared with the emulated machine (Host FST),
+  # live wherever the user keeps them.
+  - --filesystem=home
+
+modules:
+  - name: gssquared
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DGS2_PROGRAM_FILES=OFF
+      # Install the vendored SDL libraries into /app/lib (the AppImage gets
+      # them from linuxdeploy instead).
+      - -DGS2_BUNDLE_LIBS=ON
+      # Reuse objects from earlier builds (build.sh passes --ccache, which
+      # keeps the cache in a volume). flatpak-builder's own ccache wrappers
+      # cover gcc but not clang.
+      - -DCMAKE_C_COMPILER_LAUNCHER=ccache
+      - -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    post-install:
+      # Flatpak refuses non-square icons, and assets/img/GSSquared.svg is 90x105.
+      # The PNG icons (16 to 512 px) are square.
+      - rm -r /app/share/icons/hicolor/scalable
+    sources:
+      # The working tree, vendored submodules included, without build products
+      # or git metadata.
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - packages
+          - .git
+          - .release
+      # Without .git, CMake can't count commits for the version; build.sh
+      # writes the version here.
+      - type: file
+        path: ../../build/flatpak/gs2-version.cmake

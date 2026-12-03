@@ -33,7 +33,11 @@ set(VERSION_MINOR "1")
 
 # Get git commit count for patch version (auto-incrementing)
 find_package(Git QUIET)
-if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+if(EXISTS "${PROJECT_SOURCE_DIR}/gs2-version.cmake")
+    # A build from a copy of the tree without .git: packaging/flatpak/build.sh
+    # writes this file, setting VERSION_PATCH and GIT_HASH.
+    include("${PROJECT_SOURCE_DIR}/gs2-version.cmake")
+elseif(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
     execute_process(
         COMMAND ${GIT_EXECUTABLE} rev-list --count HEAD
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
