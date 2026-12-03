@@ -71,6 +71,11 @@ PY
 emu_status="still running after quit"
 for _ in $(seq 100); do kill -0 $emu_pid 2>/dev/null || break; sleep 0.1; done
 if kill -0 $emu_pid 2>/dev/null; then
+    # Hung: record what each thread is blocked in, then kill it.
+    for t in /proc/$emu_pid/task/*; do
+        echo "$(cat "$t/comm"): $(cat "$t/wchan" 2>/dev/null)"
+        cat "$t/stack" 2>/dev/null | head -8
+    done >"$log_dir/hang.txt" 2>&1
     kill -9 $emu_pid
 else
     emu_status=0; wait $emu_pid || emu_status=$?
