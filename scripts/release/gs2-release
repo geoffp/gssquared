@@ -34,6 +34,12 @@ PLATFORMS = ("macos", "windows", "linux")
 # owner chooses it (see packaging/flatpak/).
 OPT_IN_PLATFORMS = ("flatpak",)
 MIN_ARTIFACT_BYTES = 4_000_000
+
+
+def min_artifact_bytes(platform: str) -> int:
+    # A Flatpak bundle leaves its libraries to the runtime, so it is much
+    # smaller than the other packages (about 4.3 MB).
+    return 1_000_000 if platform == "flatpak" else MIN_ARTIFACT_BYTES
 DEFAULT_GH_REPO = "jawaidbazyar2/gssquared"
 PLACEHOLDER_RE = re.compile(r"YOUR[-_]")
 
@@ -579,8 +585,8 @@ def verify_artifact(platform: str, path: Path) -> tuple[bool, str]:
         size = path.stat().st_size
     except OSError as exc:
         return False, f"stat failed: {exc}"
-    if size < MIN_ARTIFACT_BYTES:
-        return False, f"too small ({size} bytes; need >= {MIN_ARTIFACT_BYTES})"
+    if size < min_artifact_bytes(platform):
+        return False, f"too small ({size} bytes; need >= {min_artifact_bytes(platform)})"
     magic = file_magic(path)
     if magic:
         low = magic.lower()
@@ -763,8 +769,8 @@ def build_one(host: Host) -> dict[str, Any]:
             size = int(size_proc.stdout.strip() or "0")
         except ValueError:
             size = 0
-        if size < MIN_ARTIFACT_BYTES:
-            raise RuntimeError(f"too small ({size} bytes; need >= {MIN_ARTIFACT_BYTES})")
+        if size < min_artifact_bytes(host.name):
+            raise RuntimeError(f"too small ({size} bytes; need >= {min_artifact_bytes(host.name)})")
         result = {
             "state": "ok",
             "artifact": None,
@@ -877,7 +883,7 @@ def fetch_remote_file(host: Host, remote_path: str, dest: Path) -> None:
         err = proc.stderr.decode("utf-8", errors="replace")
         dest.unlink(missing_ok=True)
         raise RuntimeError(err.strip() or f"scp/cat failed (exit {proc.returncode})")
-    if dest.stat().st_size < MIN_ARTIFACT_BYTES:
+    if dest.stat().st_size < min_artifact_bytes(host.name):
         raise RuntimeError(f"fetched file too small: {dest.stat().st_size} bytes")
 
 
