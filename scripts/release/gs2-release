@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,11 @@ except ImportError:  # Python < 3.11
     tomllib = None  # type: ignore[assignment]
 
 PLATFORMS = ("macos", "windows", "linux")
+# Built on the [linux] host, but only when asked for by name (--platform flatpak):
+# not part of "all". collect puts it in .release/unpublished/, not dist/, and
+# upload refuses it, because the Flatpak app ID is provisional until the project
+# owner chooses it (see packaging/flatpak/).
+OPT_IN_PLATFORMS = ("flatpak",)
 MIN_ARTIFACT_BYTES = 4_000_000
 DEFAULT_GH_REPO = "jawaidbazyar2/gssquared"
 PLACEHOLDER_RE = re.compile(r"YOUR[-_]")
@@ -55,6 +60,7 @@ ARTIFACT_PATTERNS: dict[str, tuple[str, ...]] = {
         "GSSquared-x86_64.AppImage",
         "GSSquared-*.AppImage",
     ),
+    "flatpak": ("build/flatpak/gssquared-*-Linux-x86_64.flatpak",),
 }
 
 # SDL's CMake silently drops features whose -dev packages are missing, and the
@@ -100,6 +106,12 @@ cmake -DCMAKE_BUILD_TYPE=Release -DGS2_PROGRAM_FILES=OFF -S . -B build
 cmake --build build --parallel
 cmake --build build --target appimage
 """,
+    # Builds in a container (podman or docker on the host), then smoke-tests the
+    # bundle under headless GNOME.
+    "flatpak": """
+set -euo pipefail
+packaging/flatpak/build.sh --arch x86_64 --test
+""",
 }
 
 PING_SCRIPT = r"""
@@ -114,6 +126,16 @@ if command -v clang >/dev/null 2>&1; then clang --version | head -n 1; fi
 test -d .git
 test -f CMakeLists.txt
 """ + LINUX_DEPS_CHECK + r"""
+echo PING_OK
+"""
+
+FLATPAK_PING_SCRIPT = r"""
+set -euo pipefail
+echo "pwd=$(pwd)"
+git --version
+test -d .git
+command -v podman || command -v docker \
+  || { echo "FLATPAK_FAIL: needs podman or docker (sudo apt install podman)"; exit 1; }
 echo PING_OK
 """
 
@@ -266,14 +288,15 @@ def load_hosts() -> dict[str, Host]:
             remote_shell=str(sec.get("remote_shell", "unix")).strip() or "unix",
             msys_bash=str(sec.get("msys_bash", "C:/msys64/usr/bin/bash.exe")).strip(),
         )
+    hosts["flatpak"] = replace(hosts["linux"], name="flatpak")
     return hosts
 
 
 def parse_platforms(value: str) -> tuple[str, ...]:
     if value == "all":
         return PLATFORMS
-    if value not in PLATFORMS:
-        sys.stderr.write(f"unknown platform {value!r}; use macos|windows|linux|all\n")
+    if value not in PLATFORMS + OPT_IN_PLATFORMS:
+        sys.stderr.write(f"unknown platform {value!r}; use macos|windows|linux|flatpak|all\n")
         sys.exit(2)
     return (value,)
 
@@ -582,7 +605,8 @@ def cmd_ping(hosts: dict[str, Host], platforms: tuple[str, ...]) -> int:
             emit(name, f"FAIL repo missing: {host.repo}")
             rc = 1
             continue
-        proc = capture_on_host(host, PING_SCRIPT)
+        script = FLATPAK_PING_SCRIPT if name == "flatpak" else PING_SCRIPT
+        proc = capture_on_host(host, script)
         out = (proc.stdout or "") + (proc.stderr or "")
         for line in out.splitlines():
             emit(name, line)
@@ -858,8 +882,6 @@ def fetch_remote_file(host: Host, remote_path: str, dest: Path) -> None:
 
 
 def cmd_collect(hosts: dict[str, Host], platforms: tuple[str, ...]) -> int:
-    dest_root = dist_dir()
-    dest_root.mkdir(parents=True, exist_ok=True)
     status = load_status()
     rc = 0
     collected: list[str] = []
@@ -870,6 +892,8 @@ def cmd_collect(hosts: dict[str, Host], platforms: tuple[str, ...]) -> int:
             rc = 1
             continue
         plat = status.get("platforms", {}).get(name, {})
+        dest_root = release_dir() / "unpublished" if name in OPT_IN_PLATFORMS else dist_dir()
+        dest_root.mkdir(parents=True, exist_ok=True)
         try:
             if host.kind == "local":
                 src = plat.get("artifact")
@@ -916,6 +940,9 @@ def cmd_upload(tag: str, create: bool, gh_repo: str | None) -> int:
     for f in files:
         ok, detail = True, ""
         name = f.name.lower()
+        if name.endswith(".flatpak"):
+            sys.stderr.write(f"refusing to upload {f}: Flatpak app ID is still provisional\n")
+            return 1
         plat = (
             "macos"
             if name.endswith(".dmg")
@@ -967,7 +994,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     ping = sub.add_parser("ping", help="SSH/toolchain smoke test")
-    ping.add_argument("--platform", default="all", help="macos|windows|linux|all")
+    ping.add_argument("--platform", default="all", help="macos|windows|linux|flatpak|all")
 
     unpushed = sub.add_parser(
         "unpushed",
