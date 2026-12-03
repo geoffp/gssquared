@@ -1,0 +1,7 @@
+# One image per distro, with the smoke test's packages preinstalled so that
+# later runs need no network. Built by run.sh:
+#   podman build --build-arg BASE=registry.fedoraproject.org/fedora:45 -f Containerfile .
+ARG BASE
+FROM ${BASE}
+COPY install-deps.sh /usr/local/bin/gs2-install-deps
+RUN bash /usr/local/bin/gs2-install-deps

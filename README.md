@@ -231,6 +231,25 @@ cmake --build build --target appimage
 
 Creates `gssquared-<version>-Linux.AppImage` in the `build/` directory (same `gssquared-<version>-<platform>` pattern as the macOS DMG and Windows zip).
 
+An AppImage only runs on distros whose glibc is at least as new as the build
+machine's, so build releases on the oldest Ubuntu you support (22.04).
+
+### Testing the AppImage on other distros
+
+With podman or docker (on Linux, or on macOS with a podman machine or Docker
+Desktop):
+
+```
+scripts/linux-smoke/run.sh build/gssquared-<version>-Linux.AppImage
+```
+
+This starts the AppImage in a container for each of Ubuntu 22.04, the current
+Ubuntu LTS and release, the two latest Fedoras, openSUSE Tumbleweed and Arch,
+under GNOME's compositor, and checks that it starts, draws its title bar, and
+quits cleanly. The first run downloads and sets up the distro images; later
+runs work offline. `--rebuild` picks up distro updates and new releases, and
+`--distro NAME` tests just one; `--help` lists them.
+
 ## Windows
 
 We've successfully built for windows using the following environment:
