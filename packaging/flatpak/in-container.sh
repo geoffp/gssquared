@@ -35,5 +35,6 @@ flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakr
 echo "== wrote build/flatpak/$bundle"
 
 if [ "$test" = 1 ]; then
+    rm -rf "/out/smoke-$arch"  # no leftovers from earlier runs
     bash /src/scripts/linux-smoke/smoke.sh "/out/$bundle" "/out/smoke-$arch"
 fi
